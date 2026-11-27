@@ -1,0 +1,6 @@
+{
+  "name": "SG HazeWatch",
+  "description": "Live Singapore haze tracker and regional PSI air quality telemetry console across North, South, East, West, and Central monitoring stations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
