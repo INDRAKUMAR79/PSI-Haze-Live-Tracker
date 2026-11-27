@@ -1,5 +1,6 @@
-import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { RefreshCw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ApiHealthResponse, checkApiHealth } from '../services/psiService';
 
 interface ApiGuideModalProps {
   isOpen: boolean;
@@ -7,6 +8,9 @@ interface ApiGuideModalProps {
 }
 
 export function ApiGuideModal({ isOpen, onClose }: ApiGuideModalProps) {
+  const [healthResult, setHealthResult] = useState<ApiHealthResponse | null>(null);
+  const [isProbing, setIsProbing] = useState(false);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -15,6 +19,23 @@ export function ApiGuideModal({ isOpen, onClose }: ApiGuideModalProps) {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
+
+  const handleProbe = async () => {
+    setIsProbing(true);
+    try {
+      const res = await checkApiHealth(true);
+      setHealthResult(res);
+    } catch {
+      setHealthResult({
+        ok: false,
+        status: 'unreachable',
+        service: 'sg-hazewatch-api',
+        timestamp: new Date().toISOString(),
+      });
+    } finally {
+      setIsProbing(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -35,12 +56,12 @@ export function ApiGuideModal({ isOpen, onClose }: ApiGuideModalProps) {
             id="api-guide-title"
             className="font-display text-base font-semibold text-slate-900"
           >
-            Connecting the Live Singapore NEA API
+            Serverless API Endpoints &amp; Health
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close API guide"
+            aria-label="Close API inspector"
             className="p-1.5 text-slate-400 hover:text-slate-700 rounded-md cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -49,31 +70,56 @@ export function ApiGuideModal({ isOpen, onClose }: ApiGuideModalProps) {
 
         <div className="p-6 space-y-4 text-sm text-slate-600 leading-relaxed">
           <p>
-            This frontend is wired through a single typed data adapter at{' '}
+            Live Singapore air quality readings are proxied through project-root serverless handlers in{' '}
             <code className="font-mono text-xs bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded">
-              src/services/psiService.ts
-            </code>
-            . When you are ready to connect live data, replace the simulated delay inside{' '}
-            <code className="font-mono text-xs bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded">
-              fetchPsiSnapshot()
+              /api
             </code>{' '}
-            with Singapore&apos;s public Data.gov.sg environment endpoints:
+            and pulled from Data.gov.sg:
           </p>
 
-          <div className="bg-slate-900 text-slate-100 rounded-lg p-4 font-mono text-xs overflow-x-auto leading-relaxed">
-            <div>GET https://api.data.gov.sg/v1/environment/psi</div>
-            <div>GET https://api.data.gov.sg/v1/environment/pm25</div>
-            <div className="text-slate-400 mt-2">
-              # Regions returned: national, north, south, east, west, central
-            </div>
-            <div className="text-slate-400">
-              # Keys: psi_twenty_four_hourly, pm25_twenty_four_hourly, pm10_twenty_four_hourly
+          <div className="bg-slate-900 text-slate-100 rounded-lg p-4 font-mono text-xs overflow-x-auto leading-relaxed space-y-1">
+            <div>GET /api/psi      -&gt; api/psi.ts</div>
+            <div>GET /api/health   -&gt; api/health.ts</div>
+            <div className="text-slate-400 pt-2">
+              Upstream: https://api-open.data.gov.sg/v2/real-time/api/psi
             </div>
           </div>
 
-          <p className="text-xs text-slate-500">
-            Use the Scenario Selector in the dashboard toolbar right now to verify how the map, trend curves, pollutant table, and health advisories adapt across every NEA air quality band.
-          </p>
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
+            <div className="text-xs">
+              {healthResult ? (
+                <span
+                  className={`font-medium ${
+                    healthResult.ok ? 'text-emerald-700' : 'text-rose-700'
+                  }`}
+                >
+                  {healthResult.ok ? '● Healthy' : '✖ Unreachable'}
+                  {healthResult.latencyMs !== undefined && (
+                    <span className="font-mono tabular-nums text-slate-500 ml-2">
+                      ({healthResult.latencyMs} ms · HTTP {healthResult.upstreamStatus ?? 'N/A'})
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-slate-500">
+                  Test live connectivity to Data.gov.sg via /api/health
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleProbe}
+              disabled={isProbing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isProbing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{isProbing ? 'Checking...' : 'Check Endpoint Health'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">

@@ -6,7 +6,7 @@ interface TrendChartProps {
   selectedRegion: RegionId;
 }
 
-type MetricKey = 'psi24h' | 'pm25_1h';
+type MetricKey = 'psi24h' | 'pm25_24h';
 type SeriesMode = 'focused' | 'all';
 
 const REGION_SERIES_COLORS: Record<RegionId, string> = {
@@ -89,7 +89,7 @@ export function TrendChart({ snapshot, selectedRegion }: TrendChartProps) {
             24-Hour Atmospheric Trend
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Hourly {metric === 'psi24h' ? '24-hr PSI' : '1-hr PM2.5 (µg/m³)'} progression for{' '}
+            Hourly {metric === 'psi24h' ? '24-hr PSI' : '24-hr PM2.5 (µg/m³)'} progression for{' '}
             <span className="font-medium text-slate-700">{activeRegionMeta.name}</span>
           </p>
         </div>
@@ -113,14 +113,14 @@ export function TrendChart({ snapshot, selectedRegion }: TrendChartProps) {
             </button>
             <button
               type="button"
-              onClick={() => setMetric('pm25_1h')}
+              onClick={() => setMetric('pm25_24h')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                metric === 'pm25_1h'
+                metric === 'pm25_24h'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              1-hr PM2.5
+              24-hr PM2.5
             </button>
           </div>
 

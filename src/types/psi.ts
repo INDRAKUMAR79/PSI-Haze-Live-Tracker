@@ -6,14 +6,17 @@ export type PsiBandKey = 'good' | 'moderate' | 'unhealthy' | 'very_unhealthy' | 
 
 export type HazeScenarioId = 'good' | 'moderate' | 'unhealthy' | 'very_unhealthy' | 'hazardous';
 
+export type DataMode = 'live' | HazeScenarioId;
+
 export interface PollutantReadings {
   psi24h: number;
-  pm25_1h: number;
   pm25_24h: number;
+  pm25SubIndex: number;
   pm10_24h: number;
   so2_24h: number;
   co_8h: number;
   o3_8h: number;
+  no2_1h: number;
 }
 
 export interface RegionalReading {
@@ -31,7 +34,7 @@ export interface RegionalReading {
 export interface HourlyTrendPoint {
   timestamp: string;
   label: string;
-  regions: Record<RegionId, { psi24h: number; pm25_1h: number }>;
+  regions: Record<RegionId, { psi24h: number; pm25_24h: number }>;
 }
 
 export interface WindTelemetry {
@@ -45,10 +48,10 @@ export interface WindTelemetry {
 }
 
 export interface PsiSnapshot {
-  scenarioId: HazeScenarioId;
+  mode: DataMode;
   updatedAt: string;
-  apiSourceStatus: string;
-  wind: WindTelemetry;
+  sourceLabel: string;
+  wind?: WindTelemetry;
   regions: Record<RegionId, RegionalReading>;
   hourlyTrend: HourlyTrendPoint[];
 }

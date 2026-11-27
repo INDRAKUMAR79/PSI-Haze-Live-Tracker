@@ -9,7 +9,7 @@ interface PollutantMatrixProps {
   isLoading: boolean;
 }
 
-type SortColumn = 'name' | 'psi24h' | 'pm25_1h' | 'pm25_24h' | 'pm10_24h';
+type SortColumn = 'name' | 'psi24h' | 'pm25_24h' | 'pm25SubIndex' | 'pm10_24h';
 type SortDirection = 'asc' | 'desc';
 
 export function PollutantMatrix({
@@ -123,20 +123,20 @@ export function PollutantMatrix({
               <th className="py-3 px-4 text-right">
                 <button
                   type="button"
-                  onClick={() => handleSort('pm25_1h')}
+                  onClick={() => handleSort('pm25_24h')}
                   className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer ml-auto"
                 >
-                  <span>1h PM2.5</span>
+                  <span>24h PM2.5</span>
                   <ArrowUpDown className="w-3 h-3" aria-hidden="true" />
                 </button>
               </th>
               <th className="py-3 px-4 text-right">
                 <button
                   type="button"
-                  onClick={() => handleSort('pm25_24h')}
+                  onClick={() => handleSort('pm25SubIndex')}
                   className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer ml-auto"
                 >
-                  <span>24h PM2.5</span>
+                  <span>PM2.5 Sub-Idx</span>
                   <ArrowUpDown className="w-3 h-3" aria-hidden="true" />
                 </button>
               </th>
@@ -152,6 +152,7 @@ export function PollutantMatrix({
               </th>
               <th className="py-3 px-4 text-right whitespace-nowrap">24h SO2</th>
               <th className="py-3 px-4 text-right whitespace-nowrap">8h O3</th>
+              <th className="py-3 px-4 text-right whitespace-nowrap">1h NO2</th>
               <th className="py-3 px-4 text-right whitespace-nowrap">8h CO</th>
               <th className="py-3 px-5 text-right whitespace-nowrap">Air Quality Band</th>
             </tr>
@@ -183,6 +184,9 @@ export function PollutantMatrix({
                     <div className="h-4 w-8 bg-slate-100 rounded animate-pulse ml-auto" />
                   </td>
                   <td className="px-4 py-3 text-right">
+                    <div className="h-4 w-8 bg-slate-100 rounded animate-pulse ml-auto" />
+                  </td>
+                  <td className="px-4 py-3 text-right">
                     <div className="h-4 w-10 bg-slate-100 rounded animate-pulse ml-auto" />
                   </td>
                   <td className="px-5 py-3 text-right">
@@ -192,7 +196,7 @@ export function PollutantMatrix({
               ))
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 px-5 text-center">
+                <td colSpan={10} className="py-12 px-5 text-center">
                   <p className="text-sm font-medium text-slate-900">
                     No monitoring regions match &ldquo;{query}&rdquo;
                   </p>
@@ -242,13 +246,12 @@ export function PollutantMatrix({
                     </td>
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
-                      {row.readings.pm25_1h}
+                      {row.readings.pm25_24h}
                       <span className="text-[11px] text-slate-400 ml-1">µg/m³</span>
                     </td>
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
-                      {row.readings.pm25_24h}
-                      <span className="text-[11px] text-slate-400 ml-1">µg/m³</span>
+                      {row.readings.pm25SubIndex}
                     </td>
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
@@ -262,6 +265,10 @@ export function PollutantMatrix({
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
                       {row.readings.o3_8h}
+                    </td>
+
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                      {row.readings.no2_1h}
                     </td>
 
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
@@ -283,7 +290,7 @@ export function PollutantMatrix({
 
       <div className="px-5 py-3 bg-slate-50/50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
         <span>
-          Units: PM2.5, PM10, SO2, O3 in µg/m³ · CO in mg/m³ · PSI is dimensionless (NEA 24-hr rolling index)
+          Units: PM2.5, PM10, SO2, O3, NO2 in µg/m³ · CO in mg/m³ · PSI &amp; Sub-Index are dimensionless
         </span>
         <span>Updated {new Date(snapshot.updatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit' })} SGT</span>
       </div>

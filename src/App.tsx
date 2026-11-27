@@ -1,5 +1,5 @@
 import { Code2 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiGuideModal } from './components/ApiGuideModal';
 import { Header } from './components/Header';
 import { HealthAdvisory } from './components/HealthAdvisory';
@@ -9,9 +9,9 @@ import { TrendChart } from './components/TrendChart';
 import { createScenarioSnapshot, SCENARIO_OPTIONS } from './data/mockPsiScenarios';
 import { fetchPsiSnapshot } from './services/psiService';
 import {
+  DataMode,
   getPm25BandLabel,
   getPsiBand,
-  HazeScenarioId,
   PsiSnapshot,
   RegionId,
 } from './types/psi';
@@ -26,43 +26,62 @@ const REGION_TABS: Array<{ id: RegionId; label: string }> = [
 ];
 
 export default function App() {
-  const [scenarioId, setScenarioId] = useState<HazeScenarioId>('moderate');
+  const [dataMode, setDataMode] = useState<DataMode>('live');
   const [snapshot, setSnapshot] = useState<PsiSnapshot>(() =>
-    createScenarioSnapshot('moderate', 0)
+    createScenarioSnapshot('good', 0)
   );
   const [selectedRegion, setSelectedRegion] = useState<RegionId>('national');
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(true);
   const [refreshCount, setRefreshCount] = useState(0);
+  const [liveError, setLiveError] = useState<string | null>(null);
   const [isApiGuideOpen, setIsApiGuideOpen] = useState(false);
 
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    const nextCount = refreshCount + 1;
-    try {
-      const nextSnapshot = await fetchPsiSnapshot(scenarioId, nextCount);
-      setSnapshot(nextSnapshot);
-      setRefreshCount(nextCount);
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [scenarioId, refreshCount]);
+  const loadModeData = useCallback(
+    async (mode: DataMode, count = 0) => {
+      setIsRefreshing(true);
+      setLiveError(null);
+      try {
+        const nextSnapshot = await fetchPsiSnapshot(mode, count);
+        setSnapshot(nextSnapshot);
+      } catch (err) {
+        if (mode === 'live') {
+          setLiveError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to reach /api/psi for live readings.'
+          );
+        }
+      } finally {
+        setIsRefreshing(false);
+      }
+    },
+    []
+  );
 
-  const handleScenarioChange = useCallback(async (nextScenario: HazeScenarioId) => {
-    setScenarioId(nextScenario);
-    setIsRefreshing(true);
-    try {
-      const nextSnapshot = await fetchPsiSnapshot(nextScenario, 0);
-      setSnapshot(nextSnapshot);
+  useEffect(() => {
+    void loadModeData('live', 0);
+  }, [loadModeData]);
+
+  const handleRefresh = useCallback(async () => {
+    const nextCount = refreshCount + 1;
+    setRefreshCount(nextCount);
+    await loadModeData(dataMode, nextCount);
+  }, [dataMode, refreshCount, loadModeData]);
+
+  const handleModeChange = useCallback(
+    async (nextMode: DataMode) => {
+      setDataMode(nextMode);
       setRefreshCount(0);
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, []);
+      await loadModeData(nextMode, 0);
+    },
+    [loadModeData]
+  );
 
   const activeRegion = snapshot.regions[selectedRegion];
   const activeBand = getPsiBand(activeRegion.readings.psi24h);
-  const pm25Status = getPm25BandLabel(activeRegion.readings.pm25_1h);
+  const pm25Status = getPm25BandLabel(activeRegion.readings.pm25_24h);
   const formattedTime = new Date(snapshot.updatedAt).toLocaleTimeString('en-SG', {
+    timeZone: 'Asia/Singapore',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -73,12 +92,12 @@ export default function App() {
       <Header isRefreshing={isRefreshing} onRefresh={handleRefresh} />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-        {/* Hero Intro & Interactive Scenario Toolbar */}
+        {/* Hero Intro & Live / Scenario Toolbar */}
         <section aria-label="Dashboard controls" className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span>Singapore Air Quality Telemetry</span>
+                <span>{snapshot.sourceLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span>5 Regional Stations</span>
                 <span aria-hidden="true">·</span>
@@ -95,27 +114,56 @@ export default function App() {
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-300 hover:text-slate-900 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Code2 className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-              <span>API Hookup Guide</span>
+              <span>API Endpoints</span>
             </button>
           </div>
 
-          {/* Scenario Simulator Bar for Frontend Testing Across NEA Bands */}
+          {liveError && (
+            <div
+              role="alert"
+              className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-900"
+            >
+              <span>
+                <strong>Live feed issue:</strong> {liveError} Showing last available regional snapshot.
+              </span>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="px-3 py-1.5 font-semibold text-rose-900 bg-white border border-rose-200 hover:bg-rose-100 rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                Retry Live Feed
+              </button>
+            </div>
+          )}
+
+          {/* Data Source & Scenario Preview Selector */}
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs font-medium text-slate-600 px-1">
-              Preview Haze Scenario:
+              Data Source &amp; Scenario:
             </div>
             <div
               role="group"
-              aria-label="Haze scenario simulator"
+              aria-label="Data source and scenario selector"
               className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg"
             >
+              <button
+                type="button"
+                onClick={() => handleModeChange('live')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  dataMode === 'live'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Live NEA Feed
+              </button>
               {SCENARIO_OPTIONS.map((opt) => {
-                const isActive = opt.id === scenarioId;
+                const isActive = opt.id === dataMode;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => handleScenarioChange(opt.id)}
+                    onClick={() => handleModeChange(opt.id)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                       isActive
                         ? 'bg-white text-slate-900 shadow-xs'
@@ -179,15 +227,15 @@ export default function App() {
               {/* Core Sub-Metrics separated by clean hairlines */}
               <div className="grid grid-cols-2 gap-4 py-5 border-b border-slate-100">
                 <div>
-                  <div className="text-xs text-slate-500">1-hr PM2.5</div>
+                  <div className="text-xs text-slate-500">24-hr PM2.5</div>
                   <div className="font-mono tabular-nums text-xl font-semibold text-slate-900 mt-0.5">
-                    {activeRegion.readings.pm25_1h}
+                    {activeRegion.readings.pm25_24h}
                     <span className="text-xs font-normal text-slate-400 ml-1">
                       µg/m³
                     </span>
                   </div>
                   <div className={`text-[11px] font-medium mt-0.5 ${pm25Status.textClass}`}>
-                    {pm25Status.label}
+                    {pm25Status.label} · Sub-idx {activeRegion.readings.pm25SubIndex}
                   </div>
                 </div>
 
@@ -204,25 +252,51 @@ export default function App() {
                   </div>
                 </div>
 
-                <div>
-                  <div className="text-xs text-slate-500">Monsoon &amp; Wind</div>
-                  <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-1">
-                    {snapshot.wind.compass} · {snapshot.wind.speedKmh} km/h
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                    {snapshot.wind.monsoonPhase}
-                  </div>
-                </div>
+                {snapshot.wind ? (
+                  <>
+                    <div>
+                      <div className="text-xs text-slate-500">Monsoon &amp; Wind</div>
+                      <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-1">
+                        {snapshot.wind.compass} · {snapshot.wind.speedKmh} km/h
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                        {snapshot.wind.monsoonPhase}
+                      </div>
+                    </div>
 
-                <div>
-                  <div className="text-xs text-slate-500">Ambient Conditions</div>
-                  <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-1">
-                    {snapshot.wind.temperatureC.toFixed(1)}°C · {snapshot.wind.humidityPct}% RH
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    Visibility {snapshot.wind.visibilityKm.toFixed(1)} km
-                  </div>
-                </div>
+                    <div>
+                      <div className="text-xs text-slate-500">Ambient Conditions</div>
+                      <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-1">
+                        {snapshot.wind.temperatureC.toFixed(1)}°C · {snapshot.wind.humidityPct}% RH
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Visibility {snapshot.wind.visibilityKm.toFixed(1)} km
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <div className="text-xs text-slate-500">1-hr NO2 Max</div>
+                      <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-1">
+                        {activeRegion.readings.no2_1h} µg/m³
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        8-hr O3: {activeRegion.readings.o3_8h} µg/m³
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-xs text-slate-500">24-hr SO2 / CO</div>
+                      <div className="font-mono tabular-nums text-sm font-semibold text-slate-900 mt-1">
+                        {activeRegion.readings.so2_24h} µg/m³ · {activeRegion.readings.co_8h.toFixed(2)} mg/m³
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Data.gov.sg v2 real-time
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -295,7 +369,7 @@ export default function App() {
             SG HazeWatch · Singapore Regional PSI &amp; Particulate Matter Console
           </div>
           <div>
-            Frontend demonstration dataset · Ready for Singapore Data.gov.sg NEA API integration
+            Live data sourced from Data.gov.sg real-time PSI API via /api/psi
           </div>
         </div>
       </footer>

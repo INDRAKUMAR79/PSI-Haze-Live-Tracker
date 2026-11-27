@@ -35,8 +35,8 @@ export function SingaporeMap({
   const activeRegion = snapshot.regions[selectedRegion];
   const activeBand = getPsiBand(activeRegion.readings.psi24h);
 
-  // Wind arrow rotation (from direction toward travel direction)
-  const travelDeg = (snapshot.wind.directionDeg + 180) % 360;
+  // Wind arrow rotation (from direction toward travel direction) when scenario wind data is active
+  const travelDeg = snapshot.wind ? (snapshot.wind.directionDeg + 180) % 360 : null;
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
@@ -51,16 +51,22 @@ export function SingaporeMap({
         </div>
 
         <div className="flex items-center gap-4 text-xs text-slate-600 font-mono tabular-nums">
-          <div className="flex items-center gap-1.5">
-            <Wind className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
-            <span>
-              {snapshot.wind.compass} {snapshot.wind.speedKmh} km/h
-            </span>
-          </div>
-          <span className="text-slate-300" aria-hidden="true">
-            |
-          </span>
-          <span>Vis {snapshot.wind.visibilityKm.toFixed(1)} km</span>
+          {snapshot.wind ? (
+            <>
+              <div className="flex items-center gap-1.5">
+                <Wind className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                <span>
+                  {snapshot.wind.compass} {snapshot.wind.speedKmh} km/h
+                </span>
+              </div>
+              <span className="text-slate-300" aria-hidden="true">
+                |
+              </span>
+              <span>Vis {snapshot.wind.visibilityKm.toFixed(1)} km</span>
+            </>
+          ) : (
+            <span>{snapshot.sourceLabel}</span>
+          )}
           {selectedRegion !== 'national' && (
             <>
               <span className="text-slate-300" aria-hidden="true">
@@ -222,37 +228,41 @@ export function SingaporeMap({
             />
           ))}
 
-          {/* Wind drift vector indicators across Singapore Strait */}
-          <g
-            transform={`translate(110, 412) rotate(${travelDeg})`}
-            opacity="0.7"
-            className="pointer-events-none"
-          >
-            <line
-              x1="-22"
-              y1="0"
-              x2="22"
-              y2="0"
-              stroke="#64748B"
-              strokeWidth="1.5"
-              markerEnd="url(#wind-arrow)"
-            />
-          </g>
-          <g
-            transform={`translate(760, 396) rotate(${travelDeg})`}
-            opacity="0.7"
-            className="pointer-events-none"
-          >
-            <line
-              x1="-22"
-              y1="0"
-              x2="22"
-              y2="0"
-              stroke="#64748B"
-              strokeWidth="1.5"
-              markerEnd="url(#wind-arrow)"
-            />
-          </g>
+          {/* Wind drift vector indicators across Singapore Strait (when wind telemetry present) */}
+          {travelDeg !== null && (
+            <>
+              <g
+                transform={`translate(110, 412) rotate(${travelDeg})`}
+                opacity="0.7"
+                className="pointer-events-none"
+              >
+                <line
+                  x1="-22"
+                  y1="0"
+                  x2="22"
+                  y2="0"
+                  stroke="#64748B"
+                  strokeWidth="1.5"
+                  markerEnd="url(#wind-arrow)"
+                />
+              </g>
+              <g
+                transform={`translate(760, 396) rotate(${travelDeg})`}
+                opacity="0.7"
+                className="pointer-events-none"
+              >
+                <line
+                  x1="-22"
+                  y1="0"
+                  x2="22"
+                  y2="0"
+                  stroke="#64748B"
+                  strokeWidth="1.5"
+                  markerEnd="url(#wind-arrow)"
+                />
+              </g>
+            </>
+          )}
           <text
             x="440"
             y="428"

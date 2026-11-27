@@ -199,7 +199,7 @@ function buildHourlyTrend(seed: ScenarioSeed, now: Date): HourlyTrendPoint[] {
     const diurnalWave = Math.sin(((hour - 6) / 24) * Math.PI * 2) * 0.08;
     const trendRamp = seed.id === 'good' ? 0.96 + progress * 0.04 : 0.72 + progress * 0.28;
 
-    const regions = {} as Record<RegionId, { psi24h: number; pm25_1h: number }>;
+    const regions = {} as Record<RegionId, { psi24h: number; pm25_24h: number }>;
 
     regionIds.forEach((rid, idx) => {
       const target = seed.basePsi[rid];
@@ -209,12 +209,12 @@ function buildHourlyTrend(seed: ScenarioSeed, now: Date): HourlyTrendPoint[] {
         Math.round(target * (trendRamp + diurnalWave) + microVariation)
       );
       const pm25Val = Math.max(
-        6,
-        Math.round(psiVal * seed.pm25Factor + Math.sin((23 - i + idx) * 0.7) * 4)
+        5,
+        Math.round(psiVal * seed.pm25Factor * 0.91 + Math.sin((23 - i + idx) * 0.7) * 3)
       );
       regions[rid] = {
         psi24h: i === 0 ? target : psiVal,
-        pm25_1h: i === 0 ? Math.round(target * seed.pm25Factor) : pm25Val,
+        pm25_24h: i === 0 ? Math.round(target * seed.pm25Factor * 0.91) : pm25Val,
       };
     });
 
@@ -241,12 +241,13 @@ export function createScenarioSnapshot(
   regionIds.forEach((rid, idx) => {
     const jitter = jitterOffset === 0 ? 0 : ((jitterOffset + idx) % 3) - 1;
     const psi24h = Math.max(15, seed.basePsi[rid] + jitter);
-    const pm25_1h = Math.max(5, Math.round(psi24h * seed.pm25Factor));
-    const pm25_24h = Math.max(5, Math.round(pm25_1h * 0.91));
+    const pm25_24h = Math.max(5, Math.round(psi24h * seed.pm25Factor * 0.91));
+    const pm25SubIndex = Math.max(12, Math.round(psi24h * 0.92));
     const pm10_24h = Math.round(pm25_24h * 1.48 + 8);
     const so2_24h = Math.round(6 + psi24h * 0.06);
     const co_8h = Number((0.35 + psi24h * 0.0045).toFixed(2));
     const o3_8h = Math.round(24 + psi24h * 0.14);
+    const no2_1h = Math.round(10 + psi24h * 0.12);
 
     regions[rid] = {
       id: rid,
@@ -258,21 +259,22 @@ export function createScenarioSnapshot(
       },
       readings: {
         psi24h,
-        pm25_1h,
         pm25_24h,
+        pm25SubIndex,
         pm10_24h,
         so2_24h,
         co_8h,
         o3_8h,
+        no2_1h,
       },
       delta1h: seed.deltas[rid],
     };
   });
 
   return {
-    scenarioId,
+    mode: scenarioId,
     updatedAt: now.toISOString(),
-    apiSourceStatus: 'Frontend Simulation (API Adapter Ready)',
+    sourceLabel: `Scenario Preview · ${seed.label}`,
     wind: seed.wind,
     regions,
     hourlyTrend: buildHourlyTrend(seed, now),
